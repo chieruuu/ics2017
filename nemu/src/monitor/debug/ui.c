@@ -38,6 +38,10 @@ static int cmd_q(char *args) {
 
 static int cmd_help(char *args);
 
+static int cmd_si(char *args);
+static int cmd_info(char *args);
+static int cmd_x(char *args);
+
 static struct {
   char *name;
   char *description;
@@ -48,7 +52,9 @@ static struct {
   { "q", "Exit NEMU", cmd_q },
 
   /* TODO: Add more commands */
-
+  {"si","Execution N instruction step by step",cmd_si},
+  {"info","Print statues,'r' for registers,'w' for watchpoints",cmd_info},
+  {"x","Scan memory",cmd_x}
 };
 
 #define NR_CMD (sizeof(cmd_table) / sizeof(cmd_table[0]))
@@ -73,6 +79,93 @@ static int cmd_help(char *args) {
     }
     printf("Unknown command '%s'\n", arg);
   }
+  return 0;
+}
+
+// 单步执行 si[N]
+static int cmd_si(char *args){
+  char*arg=strtok(NULL," ");
+  
+  int n=0;
+  if(arg==NULL){
+    n=1;
+  } 
+  else{
+    if(sscanf(arg,"%d",&n)<1){
+      printf("Invalied argument %s \n",arg);
+      return 0;
+    }
+  }
+  
+  cpu_exec(n);
+  return 0;
+}
+
+// 打印状态 info
+static int cmd_info(char *args){
+  char*arg=strtok(NULL," ");
+  
+  if(arg==NULL){
+    printf("Please input 'r' for registers or 'w' for watchpoints");
+    return 0;
+  }
+
+  if(strcmp(arg,"r")==0){
+    printf("eax: 0x%x\t|ax: 0x%x\t|al: 0x%x\t|ah: 0x%x\t\n",
+      reg_l(R_EAX),reg_w(R_AX),reg_b(R_AL),reg_b(R_AH));
+    printf("ecx: 0x%x\t|cx: 0x%x\t|cl: 0x%x\t|ch: 0x%x\t\n",
+      reg_l(R_ECX),reg_w(R_CX),reg_b(R_CL),reg_b(R_CH));
+    printf("edx: 0x%x\t|dx: 0x%x\t|dl: 0x%x\t|dh: 0x%x\t\n",
+      reg_l(R_EDX),reg_w(R_DX),reg_b(R_DL),reg_b(R_DH));
+    printf("ebx: 0x%x\t|bx: 0x%x\t|bl: 0x%x\t|bh: 0x%x\t\n",
+      reg_l(R_EBX),reg_w(R_BX),reg_b(R_BL),reg_b(R_BH));
+
+    printf("esp: 0x%x\t|sp: 0x%x\n",reg_l(R_ESP),reg_w(R_SP));
+    printf("ebp: 0x%x\t|bp: 0x%x\n",reg_l(R_EBP),reg_w(R_BP));
+    printf("esi: 0x%x\t|si: 0x%x\n",reg_l(R_EBP),reg_w(R_SI));
+    printf("edi: 0x%x\t|di: 0x%x\n",reg_l(R_EDI),reg_w(R_DI));
+
+    printf("eip: 0x%x\n",cpu.eip);
+  } 
+  else if(strcmp(arg,"w")==0){
+    
+  }
+  else{
+    printf("Please input 'r' or 'w'");
+  }
+
+  return 0;
+}
+
+// 打印内存 x N EXPR
+static int cmd_x(char *args){
+  char *arg1 = strtok(NULL, " ");
+  if (arg1 == NULL) {
+    printf("Usage: x N EXPR\n");
+    return 0;
+  }
+
+  int n;
+  sscanf(arg1, "%d", &n);
+
+  char *arg2 = strtok(NULL, " ");
+  if (arg2 == NULL) {
+    printf("Usage: x N EXPR\n");
+    return 0;
+  }
+
+  vaddr_t addr;
+  if(sscanf(arg2,"%x",&addr)<1){
+    printf("Invalid address '%s'\n", arg2);
+    return 0;
+  }
+
+  for(int i=0;i<n;i++){
+    uint32_t val=vaddr_read(addr,4);
+    printf("0x%x:  0x%x\n",addr,val);
+    addr+=4;
+  }
+  
   return 0;
 }
 
