@@ -92,7 +92,7 @@ static int cmd_si(char *args){
   } 
   else{
     if(sscanf(arg,"%d",&n)<1){
-      printf("Invalied argument %s \n",arg);
+      printf("Invalied argument %s. \n",arg);
       return 0;
     }
   }
@@ -106,7 +106,7 @@ static int cmd_info(char *args){
   char*arg=strtok(NULL," ");
   
   if(arg==NULL){
-    printf("Please input 'r' for registers or 'w' for watchpoints");
+    printf("Please input 'r' for registers or 'w' for watchpoints.\n");
     return 0;
   }
 
