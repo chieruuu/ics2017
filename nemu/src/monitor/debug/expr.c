@@ -3,10 +3,10 @@
 /* We use the POSIX regex functions to process regular expressions.
  * Type 'man regex' for more information about POSIX regex functions.
  */
+#include <string.h>
 #include <stdlib.h>
 #include <sys/types.h>
 #include <regex.h>
-extern uint32_t isa_reg_str2val(const char *s, bool *success);
 
 enum {
   TK_NOTYPE = 256, TK_EQ,TK_NUM,TK_NEG,
@@ -178,14 +178,38 @@ uint32_t eval(int p,int q){
     if (tokens[p].type == TK_NUM) return atoi(tokens[p].str);
     else if (tokens[p].type == TK_HEX) return strtol(tokens[p].str,NULL,16);
     else if (tokens[p].type == TK_REG) {
-      bool success = false;
+      if      (strcmp(tokens[p].str, "$eax") == 0) return reg_l(R_EAX);
+      else if (strcmp(tokens[p].str, "$ecx") == 0) return reg_l(R_ECX);
+      else if (strcmp(tokens[p].str, "$edx") == 0) return reg_l(R_EDX);
+      else if (strcmp(tokens[p].str, "$ebx") == 0) return reg_l(R_EBX);
+      else if (strcmp(tokens[p].str, "$esp") == 0) return reg_l(R_ESP);
+      else if (strcmp(tokens[p].str, "$ebp") == 0) return reg_l(R_EBP);
+      else if (strcmp(tokens[p].str, "$esi") == 0) return reg_l(R_ESI);
+      else if (strcmp(tokens[p].str, "$edi") == 0) return reg_l(R_EDI);
+      else if (strcmp(tokens[p].str, "$eip") == 0) return cpu.eip;
       
-      uint32_t val = isa_reg_str2val(tokens[p].str + 1, &success);
-      if (!success) {
+      else if (strcmp(tokens[p].str, "$ax") == 0) return reg_w(R_AX);
+      else if (strcmp(tokens[p].str, "$cx") == 0) return reg_w(R_CX);
+      else if (strcmp(tokens[p].str, "$dx") == 0) return reg_w(R_DX);
+      else if (strcmp(tokens[p].str, "$bx") == 0) return reg_w(R_BX);
+      else if (strcmp(tokens[p].str, "$sp") == 0) return reg_w(R_SP);
+      else if (strcmp(tokens[p].str, "$bp") == 0) return reg_w(R_BP);
+      else if (strcmp(tokens[p].str, "$si") == 0) return reg_w(R_SI); 
+      else if (strcmp(tokens[p].str, "$di") == 0) return reg_w(R_DI); 
+      
+      else if (strcmp(tokens[p].str, "$al") == 0) return reg_b(R_AL);
+      else if (strcmp(tokens[p].str, "$cl") == 0) return reg_b(R_CL);
+      else if (strcmp(tokens[p].str, "$dl") == 0) return reg_b(R_DL);
+      else if (strcmp(tokens[p].str, "$bl") == 0) return reg_b(R_BL); 
+      else if (strcmp(tokens[p].str, "$ah") == 0) return reg_b(R_AH);
+      else if (strcmp(tokens[p].str, "$ch") == 0) return reg_b(R_CH);
+      else if (strcmp(tokens[p].str, "$dh") == 0) return reg_b(R_DH);
+      else if (strcmp(tokens[p].str, "$bh") == 0) return reg_b(R_BH);
+      else {
         printf("Unknown register %s\n", tokens[p].str);
         assert(0);
+        return 0;
       }
-      return val;
     }
   }
   else if(check_parentheses(p,q)){
