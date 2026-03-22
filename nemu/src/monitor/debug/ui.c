@@ -3,6 +3,7 @@
 #include "monitor/watchpoint.h"
 #include "nemu.h"
 
+#include <string.h>
 #include <stdlib.h>
 #include <readline/readline.h>
 #include <readline/history.h>
@@ -41,6 +42,7 @@ static int cmd_help(char *args);
 static int cmd_si(char *args);
 static int cmd_info(char *args);
 static int cmd_x(char *args);
+static int cmd_p(char *args);
 
 static struct {
   char *name;
@@ -54,7 +56,8 @@ static struct {
   /* TODO: Add more commands */
   {"si","Execution N instruction step by step",cmd_si},
   {"info","Print statues,'r' for registers,'w' for watchpoints",cmd_info},
-  {"x","Scan memory",cmd_x}
+  {"x","Scan memory",cmd_x},
+  {"p", "Evaluate an expression", cmd_p}
 };
 
 #define NR_CMD (sizeof(cmd_table) / sizeof(cmd_table[0]))
@@ -82,7 +85,7 @@ static int cmd_help(char *args) {
   return 0;
 }
 
-// 单步执行 si[N]
+// si
 static int cmd_si(char *args){
   char*arg=strtok(NULL," ");
   
@@ -101,7 +104,7 @@ static int cmd_si(char *args){
   return 0;
 }
 
-// 打印状态 info
+// info
 static int cmd_info(char *args){
   char*arg=strtok(NULL," ");
   
@@ -137,35 +140,61 @@ static int cmd_info(char *args){
   return 0;
 }
 
-// 打印内存 x N EXPR
+// x
 static int cmd_x(char *args){
-  char *arg1 = strtok(NULL, " ");
-  if (arg1 == NULL) {
+  if (args == NULL) {
     printf("Usage: x N EXPR\n");
     return 0;
   }
 
-  int n;
-  sscanf(arg1, "%d", &n);
+  char *arg_n = strtok(args, " ");
+  if (arg_n == NULL) {
+    printf("Usage: x N EXPR\n");
+    return 0;
+  }
+  int n = 0;
+  sscanf(arg_n, "%d", &n);
 
-  char *arg2 = strtok(NULL, " ");
-  if (arg2 == NULL) {
+  char *arg_expr = arg_n + strlen(arg_n) + 1; 
+  if (*arg_expr == '\0') {
     printf("Usage: x N EXPR\n");
     return 0;
   }
 
-  vaddr_t addr;
-  if(sscanf(arg2,"%x",&addr)<1){
-    printf("Invalid address '%s'\n", arg2);
+  bool success = false;
+  vaddr_t addr = expr(arg_expr, &success);
+  if (!success) {
+    printf("Bad expression: %s\n", arg_expr);
     return 0;
   }
 
-  for(int i=0;i<n;i++){
-    uint32_t val=vaddr_read(addr,4);
-    printf("0x%x:  0x%x\n",addr,val);
-    addr+=4;
+  for(int i = 0; i < n; i++){
+    uint32_t val = vaddr_read(addr, 4);
+    // 格式化输出：地址占位 8 字符，数值补齐前导 0
+    printf("0x%08x:\t0x%08x\n", addr, val);
+    addr += 4;
   }
   
+  return 0;
+}
+
+// p
+static int cmd_p(char *args) {
+  if (args == NULL) {
+    printf("Usage: p EXPR\n");
+    return 0;
+  }
+
+  bool success = false;
+
+  uint32_t val = expr(args, &success);
+
+  if (success) {
+    printf("%u\t0x%08x\n", val, val); 
+  } else {
+    printf("Bad expression: %s\n", args);
+  }
+
   return 0;
 }
 
