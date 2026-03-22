@@ -239,7 +239,7 @@ uint32_t eval(int p,int q){
     int op_type = tokens[op].type;
     if (op_type == '!' || op_type == TK_DEREF || op_type == TK_NEG){
       uint32_t val = eval(op + 1, q);
-      if (op_type == TK_NEG) return !val;
+      if (op_type == '!') return !val;
       if (op_type == TK_DEREF) return vaddr_read(val, 4);
       if (op_type == TK_NEG) return -val;
     }
