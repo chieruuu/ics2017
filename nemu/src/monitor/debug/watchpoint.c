@@ -78,7 +78,7 @@ void print_watchpoint() {
     return;
   }
 
-  printf("%-4s %-24s %-12s %s\n", "NO", "Expr", "Old Value", "Hit Times");
+  printf("%-4s %-14s %-12s %s\n", "NO", "Expr", "Old Value", "Hit Times");
   WP *curr = head;
   while(curr!=NULL){
     printf("%-4d %-24s 0x%08x   %d\n"
