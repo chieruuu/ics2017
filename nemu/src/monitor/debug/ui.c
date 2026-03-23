@@ -43,6 +43,9 @@ static int cmd_si(char *args);
 static int cmd_info(char *args);
 static int cmd_x(char *args);
 static int cmd_p(char *args);
+static int cmd_w(char *args);
+static int cmd_d(char *args);
+
 
 static struct {
   char *name;
@@ -57,7 +60,9 @@ static struct {
   {"si","Execution N instruction step by step",cmd_si},
   {"info","Print statues,'r' for registers,'w' for watchpoints",cmd_info},
   {"x","Scan memory",cmd_x},
-  {"p", "Evaluate an expression", cmd_p}
+  {"p", "Evaluate an expression", cmd_p},
+  {"w", "Set a watchpoint", cmd_w},         
+  {"d", "Delete a watchpoint by NO", cmd_d}
 };
 
 #define NR_CMD (sizeof(cmd_table) / sizeof(cmd_table[0]))
@@ -131,7 +136,7 @@ static int cmd_info(char *args){
     printf("eip: 0x%x\n",cpu.eip);
   } 
   else if(strcmp(arg,"w")==0){
-    
+    print_watchpoint();  
   }
   else{
     printf("Please input 'r' or 'w'");
@@ -195,6 +200,33 @@ static int cmd_p(char *args) {
     printf("Bad expression: %s\n", args);
   }
 
+  return 0;
+}
+
+// w
+static int cmd_w(char *args){
+  if (args == NULL) {
+    printf("Usage: w EXPR\n");
+    return 0;
+  }
+  
+  set_watchpoint(args);
+  return 0;
+}
+
+// d
+static int cmd_d(char *args){
+  if (args == NULL) {
+    printf("Usage: d N\n");
+    return 0;
+  }
+  int no;
+  if (sscanf(args, "%d", &no) == 1) {
+    
+    delete_watchpoint(no);
+  } else {
+    printf("Invalid argument\n");
+  }
   return 0;
 }
 
