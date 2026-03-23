@@ -227,7 +227,8 @@ uint32_t eval(int p,int q){
 
       if(is_op(i)){
         int cur_prec=op_precedence(tokens[i].type);
-        if(cur_prec<=min_prec){
+        if((cur_prec == 6 && cur_prec < min_prec) || 
+		(cur_prec != 6 && cur_prec <= min_prec)){
           min_prec=cur_prec;
 	  op=i;
         }
