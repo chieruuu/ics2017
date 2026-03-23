@@ -78,10 +78,10 @@ void print_watchpoint() {
     return;
   }
 
-  printf("NO\tExpr\t\t\tOld Value\tHit Times\n");
+  printf("%-4s %-24s %-12s %s\n", "NO", "Expr", "Old Value", "Hit Times");
   WP *curr = head;
   while(curr!=NULL){
-    printf("%d\t%s\t\t0x%08x\t%d\n"
+    printf("%-4d %-24s 0x%08x   %d\n"
 	,curr->NO,curr->expr_str,curr->old_val,curr->hitNum);
     curr=curr->next;
   }
