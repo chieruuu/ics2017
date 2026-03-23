@@ -130,7 +130,7 @@ static int cmd_info(char *args){
 
     printf("esp: 0x%x\t|sp: 0x%x\n",reg_l(R_ESP),reg_w(R_SP));
     printf("ebp: 0x%x\t|bp: 0x%x\n",reg_l(R_EBP),reg_w(R_BP));
-    printf("esi: 0x%x\t|si: 0x%x\n",reg_l(R_EBP),reg_w(R_SI));
+    printf("esi: 0x%x\t|si: 0x%x\n",reg_l(R_ESI),reg_w(R_SI));
     printf("edi: 0x%x\t|di: 0x%x\n",reg_l(R_EDI),reg_w(R_DI));
 
     printf("eip: 0x%x\n",cpu.eip);
@@ -175,7 +175,6 @@ static int cmd_x(char *args){
 
   for(int i = 0; i < n; i++){
     uint32_t val = vaddr_read(addr, 4);
-    // 格式化输出：地址占位 8 字符，数值补齐前导 0
     printf("0x%08x:\t0x%08x\n", addr, val);
     addr += 4;
   }
