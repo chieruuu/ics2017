@@ -52,3 +52,9 @@ gdb: $(BINARY)
 
 clean: 
 	rm -rf $(BUILD_DIR)
+
+count:
+	@echo "--- Total Lines ---"
+	@find . -name "*.[ch]" | xargs wc -l
+	@echo "--- No Empty Lines ---"
+	@find . -name "*.[ch]" | xargs grep -v "^4952" | wc -l

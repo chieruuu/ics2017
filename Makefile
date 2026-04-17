@@ -14,10 +14,6 @@ submit: clean
 	cd .. && tar cj $(shell basename `pwd`) > $(STU_ID).tar.bz2
 
 count:
-	@echo "Total lines (including empty lines):"
-	@find . -name "*.[ch]" | xargs wc -l
-	@echo "Total lines (excluding empty lines):"
-	@find . -name "*.[ch]" | xargs grep -v "^$$" | wc -l
-
+	@find . -name "*.[ch]" | xargs cat | wc -l
 .PHONY: default clean submit
 
