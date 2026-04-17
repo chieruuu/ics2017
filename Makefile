@@ -13,4 +13,7 @@ submit: clean
 	git gc
 	cd .. && tar cj $(shell basename `pwd`) > $(STU_ID).tar.bz2
 
+count:
+	@find . -name "*.[ch]" | xargs cat | wc -l
 .PHONY: default clean submit
+
