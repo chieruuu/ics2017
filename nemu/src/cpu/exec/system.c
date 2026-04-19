@@ -36,8 +36,13 @@ make_EHelper(int) {
 }
 
 make_EHelper(iret) {
-  TODO();
-
+  rtl_pop(&decoding.jmp_eip);
+  decoding.is_jmp = 1; 
+  
+  rtl_pop(&t0);
+  
+  rtl_pop(&cpu.eflags.val);
+  
   print_asm("iret");
 }
 
