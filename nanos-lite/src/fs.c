@@ -35,15 +35,16 @@ void init_fs() {
 
 int fs_open(const char *pathname, int flags, int mode) {
   for (int i = 0; i < NR_FILES; i++) {
+    // 遍历文件记录表，比对文件名
     if (strcmp(file_table[i].name, pathname) == 0) {
-      file_table[i].open_offset = 0;
-      return i;
+      file_table[i].open_offset = 0; // 每次打开文件时，将读写指针重置为 0
+      return i;                      // 返回文件记录表的下标作为文件描述符 (fd)
     }
   }
-  // 加入这行打印代码，抓出到底是谁找不到！
-  Log("File not found: %s", pathname); 
-  assert(0);
-  return -1;
+  // 如果遍历完还没有找到文件，触发异常终止程序
+  assert(0); 
+  
+  return -1; 
 }
 
 ssize_t fs_read(int fd, void *buf, size_t len) {
