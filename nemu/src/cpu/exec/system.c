@@ -3,8 +3,17 @@
 void diff_test_skip_qemu();
 void diff_test_skip_nemu();
 
+void raise_intr(uint8_t NO, vaddr_t ret_addr);
+
 make_EHelper(lidt) {
-  TODO();
+  // TODO();
+
+  // id_dest->addr 在译码阶段已经被赋值为目标内存地址
+  // 先读 2 字节 limit
+  cpu.idtr.limit = vaddr_read(id_dest->addr, 2);
+  
+  // 再读 4 字节 base (基于之前的地址偏移 2 个字节)
+  cpu.idtr.base = vaddr_read(id_dest->addr + 2, 4);
 
   print_asm_template1(lidt);
 }
@@ -26,7 +35,14 @@ make_EHelper(mov_cr2r) {
 }
 
 make_EHelper(int) {
-  TODO();
+  // TODO();
+
+  // id_dest->val 存放了译码阶段解析出来的 8 位中断号立即数
+  uint8_t NO = id_dest->val & 0xff;
+  
+  // 调用你之前实现的 raise_intr，传入中断号和返回地址 (下一条指令的EIP)
+  raise_intr(NO, decoding.seq_eip);
+  
 
   print_asm("int %s", id_dest->str);
 

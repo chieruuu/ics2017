@@ -19,13 +19,38 @@ make_EHelper(pop) {
 }
 
 make_EHelper(pusha) {
-  TODO();
+  // TODO();
+
+  // 先把原始的 ESP 备份出来
+  rtlreg_t temp_esp = cpu.esp;
+  
+  // 严格按照 EAX, ECX, EDX, EBX, 原始ESP, EBP, ESI, EDI 的顺序压栈
+  rtl_push(&cpu.eax);
+  rtl_push(&cpu.ecx);
+  rtl_push(&cpu.edx);
+  rtl_push(&cpu.ebx);
+  rtl_push(&temp_esp); // 压入的是备份的原始 ESP
+  rtl_push(&cpu.ebp);
+  rtl_push(&cpu.esi);
+  rtl_push(&cpu.edi);
 
   print_asm("pusha");
 }
 
 make_EHelper(popa) {
-  TODO();
+  // TODO();
+
+  rtlreg_t temp_esp;
+  
+  // 严格按照 EDI, ESI, EBP, ESP(丢弃), EBX, EDX, ECX, EAX 的顺序出栈
+  rtl_pop(&cpu.edi);
+  rtl_pop(&cpu.esi);
+  rtl_pop(&cpu.ebp);
+  rtl_pop(&temp_esp); // 弹出的 ESP 值丢弃，不写入 cpu.esp
+  rtl_pop(&cpu.ebx);
+  rtl_pop(&cpu.edx);
+  rtl_pop(&cpu.ecx);
+  rtl_pop(&cpu.eax);
 
   print_asm("popa");
 }

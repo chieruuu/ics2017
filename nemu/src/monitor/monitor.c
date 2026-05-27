@@ -83,6 +83,10 @@ static inline void restart() {
   /* Set the initial instruction pointer. */
   cpu.eip = ENTRY_START;
 
+  // 初始化cs寄存器
+  cpu.cs = 8;
+  cpu.eflags.val = 0x2;
+
 #ifdef DIFF_TEST
   init_qemu_reg();
 #endif

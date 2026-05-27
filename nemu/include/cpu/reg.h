@@ -48,6 +48,13 @@ typedef struct {
       };
     } eflags;
 
+  // cs寄存器
+  struct {
+      uint16_t limit;
+      uint32_t base;
+  } idtr;
+  uint16_t cs;
+
 } CPU_state;
 
 extern CPU_state cpu;
