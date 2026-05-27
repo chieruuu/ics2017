@@ -1,30 +1,50 @@
 #include "common.h"
 #include "syscall.h"
+#include "fs.h"
 
 _RegSet* do_syscall(_RegSet *r) {
   uintptr_t a[4];
-  
-  // a[0] 是系统调用号 (存放在 %eax)
-  a[0] = SYSCALL_ARG1(r);
-  
-  // a[1] 是系统调用的第一个参数，对于 exit 来说就是退出状态码 (存放在 %ebx)
-  a[1] = SYSCALL_ARG2(r); 
+  a[0] = SYSCALL_ARG1(r); // 系统调用号
+  a[1] = SYSCALL_ARG2(r); // fd
+  a[2] = SYSCALL_ARG3(r); // buf
+  a[3] = SYSCALL_ARG4(r); // len
 
   switch (a[0]) {
     case SYS_none:
-      // 约定 SYS_none 始终返回 1
-      SYSCALL_ARG1(r) = 1; 
+      SYSCALL_ARG1(r) = 1;
       break;
-      
+
     case SYS_exit:
-      // 调用底层 halt 结束程序，传入退出状态码
-      _halt(a[1]); 
+      _halt(a[1]);
       break;
-      
+
+    case SYS_brk:
+      SYSCALL_ARG1(r) = 0; // 堆区分配总是成功
+      break;
+
+    // 文件系统相关的系统调用
+    case SYS_open:
+      SYSCALL_ARG1(r) = fs_open((const char *)a[1], a[2], a[3]);
+      break;
+
+    case SYS_read:
+      SYSCALL_ARG1(r) = fs_read(a[1], (void *)a[2], a[3]);
+      break;
+
+    case SYS_write:
+      SYSCALL_ARG1(r) = fs_write(a[1], (const void *)a[2], a[3]);
+      break;
+
+    case SYS_lseek:
+      SYSCALL_ARG1(r) = fs_lseek(a[1], a[2], a[3]);
+      break;
+
+    case SYS_close:
+      SYSCALL_ARG1(r) = fs_close(a[1]);
+      break;
+
     default: 
       panic("Unhandled syscall ID = %d", a[0]);
   }
-
-
-  return r; 
+  return NULL; 
 }
