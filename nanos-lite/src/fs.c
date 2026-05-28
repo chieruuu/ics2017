@@ -39,7 +39,8 @@ void init_fs() {
   // 遍历 file_table，找到 /dev/fb 并初始化其大小
   for (int i = 0; i < NR_FILES; i++) {
     if (strcmp(file_table[i].name, "/dev/fb") == 0) {
-      file_table[i].size = _screen.width * _screen.height * 4;
+      // 屏幕大小 = 宽 * 高 * 每个像素占用的字节(4)
+      file_table[i].size = _screen.width * _screen.height * 4; 
       break;
     }
   }

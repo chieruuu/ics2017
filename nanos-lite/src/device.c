@@ -44,6 +44,7 @@ void fb_write(const void *buf, off_t offset, size_t len) {
   // 传入像素数据、x坐标、y坐标、宽(像素数)、高(1行)
   // 通常用户程序是一行一行或者一块一块刷新的
   _draw_rect((uint32_t *)buf, x, y, len / 4, 1);
+  _draw_sync();
 }
 
 
