@@ -20,14 +20,14 @@ size_t events_read(void *buf, size_t len) {
   }
 
   if (key == _KEY_NONE) {
-    // 即使刷屏，也必须把时钟事件正常 return 回去！
-    return sprintf(buf, "t %d\n", _uptime());
+    sprintf(buf, "t %d\n", _uptime());
   } else {
-    // 按键事件
-    return sprintf(buf, "k%s %s\n", is_keydown ? "d" : "u", keyname[key]);
+    sprintf(buf, "k%s %s\n", is_keydown ? "d" : "u", keyname[key]);
   }
-}
 
+  // 用 strlen，绕过 klib 预编译 bug 
+  return strlen((char *)buf); 
+}
 
 void dispinfo_read(void *buf, off_t offset, size_t len) {
   // 直接拷贝即可，外层的 fs_read 会负责处理越界和长度问题
