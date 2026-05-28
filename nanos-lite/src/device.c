@@ -14,17 +14,16 @@ size_t events_read(void *buf, size_t len) {
   int key = _read_key();
   bool is_keydown = false;
 
-  // 判断最高位是否为1，表示按下
   if (key & 0x8000) {
-    key ^= 0x8000; // 清除最高位，获取真实键码
+    key ^= 0x8000;
     is_keydown = true;
   }
 
   if (key == _KEY_NONE) {
-    // 没有按键事件，返回时钟事件
+    // 即使刷屏，也必须把时钟事件正常 return 回去！
     return sprintf(buf, "t %d\n", _uptime());
   } else {
-    // 有按键事件，返回按键字符串
+    // 按键事件
     return sprintf(buf, "k%s %s\n", is_keydown ? "d" : "u", keyname[key]);
   }
 }
