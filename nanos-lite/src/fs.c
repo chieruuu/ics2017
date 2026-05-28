@@ -4,6 +4,9 @@
 extern void ramdisk_read(void *buf, off_t offset, size_t len);
 extern void ramdisk_write(const void *buf, off_t offset, size_t len);
 
+extern void dispinfo_read(void *buf, off_t offset, size_t len);
+extern void fb_write(const void *buf, off_t offset, size_t len);
+extern size_t events_read(void *buf, size_t offset, size_t len);
 
 typedef struct {
   char *name;
@@ -27,8 +30,19 @@ static Finfo file_table[] __attribute__((used)) = {
 
 #define NR_FILES (sizeof(file_table) / sizeof(file_table[0]))
 
+
+extern int _screen_width;  // 或者直接使用 AM 暴露的屏幕宽高方法
+extern int _screen_height;
+
 void init_fs() {
   // TODO: initialize the size of /dev/fb
+  // 遍历 file_table，找到 /dev/fb 并初始化其大小
+  for (int i = 0; i < NR_FILES; i++) {
+    if (strcmp(file_table[i].name, "/dev/fb") == 0) {
+      file_table[i].size = _screen.width * _screen.height * 4;
+      break;
+    }
+  }
 }
 
 
@@ -48,35 +62,58 @@ int fs_open(const char *pathname, int flags, int mode) {
 }
 
 ssize_t fs_read(int fd, void *buf, size_t len) {
+  if (strcmp(file_table[fd].name, "/proc/dispinfo") == 0) {
+    dispinfo_read(buf, file_table[fd].open_offset, len);
+    file_table[fd].open_offset += len;
+    return len; // 直接返回请求的 len
+  } 
+  // 拦截 events (它本身有返回值)
+  else if (strcmp(file_table[fd].name, "/dev/events") == 0) {
+    return events_read(buf, 0, len); 
+  }
+
+  // 普通文件 (ramdisk) 的 read 逻辑...
   size_t file_size = file_table[fd].size;
-  off_t offset = file_table[fd].open_offset;
-  
-  if (offset >= file_size) return 0;
-  size_t read_len = (offset + len > file_size) ? (file_size - offset) : len; // 注意偏移量不要越过文件的边界 
-  
-  ramdisk_read(buf, file_table[fd].disk_offset + offset, read_len);
-  file_table[fd].open_offset += read_len;
-  return read_len;
+  off_t disk_offset = file_table[fd].disk_offset;
+  off_t open_offset = file_table[fd].open_offset;
+
+  size_t max_read = file_size - open_offset;
+  size_t real_read = len > max_read ? max_read : len;
+  if (real_read <= 0) return 0;
+
+  ramdisk_read(buf, disk_offset + open_offset, real_read);
+  file_table[fd].open_offset += real_read;
+
+  return real_read;
 }
 
 ssize_t fs_write(int fd, const void *buf, size_t len) {
-  // 除了写入stdout和stderr之外(用_putc输出到串口) 
-  if (fd == 1 || fd == 2) {
+  if (fd == FD_STDOUT || fd == FD_STDERR) {
     for (size_t i = 0; i < len; i++) {
-      _putc(((char*)buf)[i]);
+      _putc(((char *)buf)[i]);
     }
     return len;
   }
-  
+  // 拦截 fb_write
+  else if (strcmp(file_table[fd].name, "/dev/fb") == 0) {
+    fb_write(buf, file_table[fd].open_offset, len);
+    file_table[fd].open_offset += len;
+    return len; // 直接返回请求的 len
+  }
+
+  // 之前写好的普通文件 (ramdisk) 的 write 逻辑...
   size_t file_size = file_table[fd].size;
-  off_t offset = file_table[fd].open_offset;
-  
-  if (offset >= file_size) return 0;
-  size_t write_len = (offset + len > file_size) ? (file_size - offset) : len; // 写文件时不允许超过原有文件大小 
-  
-  ramdisk_write(buf, file_table[fd].disk_offset + offset, write_len);
-  file_table[fd].open_offset += write_len;
-  return write_len;
+  off_t disk_offset = file_table[fd].disk_offset;
+  off_t open_offset = file_table[fd].open_offset;
+
+  size_t max_write = file_size - open_offset;
+  size_t real_write = len > max_write ? max_write : len;
+  if (real_write <= 0) return 0;
+
+  ramdisk_write(buf, disk_offset + open_offset, real_write);
+  file_table[fd].open_offset += real_write;
+
+  return real_write;
 }
 
 off_t fs_lseek(int fd, off_t offset, int whence) {
