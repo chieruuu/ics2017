@@ -55,6 +55,8 @@ typedef struct {
   } idtr;
   uint16_t cs;
 
+  uint32_t cr0;   // 控制寄存器 CR0
+  uint32_t cr3;   // 页目录基址 CR3
 } CPU_state;
 
 extern CPU_state cpu;

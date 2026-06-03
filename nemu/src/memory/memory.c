@@ -1,5 +1,6 @@
 #include "nemu.h"
 #include "device/mmio.h"
+#include "memory/mmu.h"
 
 #define PMEM_SIZE (128 * 1024 * 1024)
 
@@ -11,6 +12,65 @@
 uint8_t pmem[PMEM_SIZE];
 
 /* Memory accessing interfaces */
+
+
+
+static inline bool paging_enabled() {
+  return (cpu.cr0 & 0x80000000) != 0;
+}
+
+static paddr_t page_translate(vaddr_t addr, bool is_write) {
+  // i386 4KB 二级页表：
+  // 31        22 21        12 11       0
+  // +-----------+------------+----------+
+  // | PDE index | PTE index  | offset   |
+  // +-----------+------------+----------+
+
+  uint32_t dir_idx = (addr >> 22) & 0x3ff;
+  uint32_t tbl_idx = (addr >> 12) & 0x3ff;
+  uint32_t offset  = addr & 0xfff;
+
+  // CR3 保存页目录物理基址，高 20 位有效
+  paddr_t pdir_base = cpu.cr3 & ~0xfff;
+
+  // 读 PDE
+  paddr_t pde_addr = pdir_base + dir_idx * 4;
+  PDE pde;
+  pde.val = paddr_read(pde_addr, 4);
+
+  assert(pde.present);
+
+  // 实现 accessed 位
+  if (!pde.accessed) {
+    pde.accessed = 1;
+    paddr_write(pde_addr, 4, pde.val);
+  }
+
+  // PDE.page_frame 是页表物理页框号
+  paddr_t ptable_base = pde.page_frame << 12;
+
+  // 读 PTE
+  paddr_t pte_addr = ptable_base + tbl_idx * 4;
+  PTE pte;
+  pte.val = paddr_read(pte_addr, 4);
+
+  assert(pte.present);
+
+  // 实现 accessed / dirty 位
+  if (!pte.accessed || (is_write && !pte.dirty)) {
+    pte.accessed = 1;
+    if (is_write) {
+      pte.dirty = 1;
+    }
+    paddr_write(pte_addr, 4, pte.val);
+  }
+
+  // PTE.page_frame 是物理页框号
+  return (pte.page_frame << 12) | offset;
+}
+
+
+
 
 uint32_t paddr_read(paddr_t addr, int len) {
   int map_NO = is_mmio(addr);
@@ -32,10 +92,35 @@ void paddr_write(paddr_t addr, int len, uint32_t data) {
   }
 }
 
+
+
 uint32_t vaddr_read(vaddr_t addr, int len) {
-  return paddr_read(addr, len);
+  if (!paging_enabled()) {
+    return paddr_read(addr, len);
+  }
+
+  // 先不处理跨页访问
+  assert((addr & 0xfff) + len <= PAGE_SIZE);
+
+  paddr_t paddr = page_translate(addr, false);
+  return paddr_read(paddr, len);
 }
 
 void vaddr_write(vaddr_t addr, int len, uint32_t data) {
-  paddr_write(addr, len, data);
+  if (!paging_enabled()) {
+    paddr_write(addr, len, data);
+    return;
+  }
+
+  // 先不处理跨页访问
+  assert((addr & 0xfff) + len <= PAGE_SIZE);
+
+  paddr_t paddr = page_translate(addr, true);
+  paddr_write(paddr, len, data);
 }
+
+
+
+
+
+

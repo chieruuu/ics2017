@@ -1,21 +1,41 @@
 #include "common.h"
 #include "fs.h"
+#include "memory.h"
 
-#define DEFAULT_ENTRY ((void *)0x4000000)
+#define DEFAULT_ENTRY ((void *)0x8048000)
 
 
 size_t get_ramdisk_size();
 void ramdisk_read(void *buf, off_t offset, size_t len);
 
-
+// loader 按页加载程序
 uintptr_t loader(_Protect *as, const char *filename) {
   // TODO();
 
-  // 使用文件名来指定加载的程序了
-  int fd = fs_open(filename, 0, 0); 
-  size_t size = fs_filesz(fd);      
-  fs_read(fd, DEFAULT_ENTRY, size); 
-  fs_close(fd);                     
-  
+  int fd = fs_open(filename, 0, 0);
+  size_t size = fs_filesz(fd);
+
+  uintptr_t va = (uintptr_t)DEFAULT_ENTRY;
+  size_t offset = 0;
+
+  while (offset < size) {
+    void *pa = new_page();
+    memset(pa, 0, PGSIZE);
+
+    _map(as, (void *)(va + offset), pa);
+
+    fs_lseek(fd, offset, SEEK_SET);
+
+    size_t len = size - offset;
+    if (len > PGSIZE) {
+      len = PGSIZE;
+    }
+
+    fs_read(fd, pa, len);
+
+    offset += PGSIZE;
+  }
+
+  fs_close(fd);
   return (uintptr_t)DEFAULT_ENTRY;
 }
