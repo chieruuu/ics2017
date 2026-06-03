@@ -1,4 +1,5 @@
 #include "cpu/exec.h"
+#include "memory/memory.h"
 
 void diff_test_skip_qemu();
 void diff_test_skip_nemu();
@@ -7,13 +8,10 @@ void raise_intr(uint8_t NO, vaddr_t ret_addr);
 
 make_EHelper(lidt) {
   // TODO();
+  paddr_t pa = id_dest->addr;
 
-  // id_dest->addr 在译码阶段已经被赋值为目标内存地址
-  // 先读 2 字节 limit
-  cpu.idtr.limit = vaddr_read(id_dest->addr, 2);
-  
-  // 再读 4 字节 base (基于之前的地址偏移 2 个字节)
-  cpu.idtr.base = vaddr_read(id_dest->addr + 2, 4);
+  cpu.idtr.limit = paddr_read(pa, 2);
+  cpu.idtr.base  = paddr_read(pa + 2, 4);
 
   print_asm_template1(lidt);
 }
