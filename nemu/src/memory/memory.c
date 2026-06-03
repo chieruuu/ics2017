@@ -20,17 +20,11 @@ static inline bool paging_enabled() {
 }
 
 static paddr_t page_translate(vaddr_t addr, bool is_write) {
-  // i386 4KB 二级页表：
-  // 31        22 21        12 11       0
-  // +-----------+------------+----------+
-  // | PDE index | PTE index  | offset   |
-  // +-----------+------------+----------+
-
   uint32_t dir_idx = (addr >> 22) & 0x3ff;
   uint32_t tbl_idx = (addr >> 12) & 0x3ff;
   uint32_t offset  = addr & 0xfff;
 
-  // CR3 保存页目录物理基址，高 20 位有效
+  // CR3 保存页目录物理基址，高 20 位有效 [cite: 6]
   paddr_t pdir_base = cpu.cr3 & ~0xfff;
 
   // 读 PDE
@@ -39,30 +33,20 @@ static paddr_t page_translate(vaddr_t addr, bool is_write) {
   pde.val = paddr_read(pde_addr, 4);
 
   if (!pde.present) {
-    printf("page_translate failed:\n");
-    printf("  va        = 0x%08x\n", addr);
-    printf("  cr0       = 0x%08x\n", cpu.cr0);
-    printf("  cr3       = 0x%08x\n", cpu.cr3);
-    printf("  dir_idx   = 0x%08x\n", dir_idx);
-    printf("  tbl_idx   = 0x%08x\n", tbl_idx);
-    printf("  pde_addr  = 0x%08x\n", pde_addr);
-    printf("  pde.val   = 0x%08x\n", pde.val);
-
+    // 删除了 printf，保留内核恒等映射逻辑 
     if (addr < PMEM_SIZE) {
-      printf("  temporary identity mapping for kernel address\n");
       return addr;
     }
-
     assert(0);
   }
 
-  // 实现 accessed 位
+  // 实现 accessed 位 [cite: 11]
   if (!pde.accessed) {
     pde.accessed = 1;
     paddr_write(pde_addr, 4, pde.val);
   }
 
-  // PDE.page_frame 是页表物理页框号
+  // PDE.page_frame 是页表物理页框号 [cite: 6]
   paddr_t ptable_base = pde.page_frame << 12;
 
   // 读 PTE
@@ -71,24 +55,14 @@ static paddr_t page_translate(vaddr_t addr, bool is_write) {
   pte.val = paddr_read(pte_addr, 4);
 
   if (!pte.present) {
-    printf("page_translate failed:\n");
-    printf("  va        = 0x%08x\n", addr);
-    printf("  cr0       = 0x%08x\n", cpu.cr0);
-    printf("  cr3       = 0x%08x\n", cpu.cr3);
-    printf("  dir_idx   = 0x%08x\n", dir_idx);
-    printf("  tbl_idx   = 0x%08x\n", tbl_idx);
-    printf("  pte_addr  = 0x%08x\n", pte_addr);
-    printf("  pte.val   = 0x%08x\n", pte.val);
-
+    // 删除了 printf，保留内核恒等映射逻辑 
     if (addr < PMEM_SIZE) {
-      printf("  temporary identity mapping for kernel address\n");
       return addr;
     }
-
     assert(0);
   }
 
-  // 实现 accessed / dirty 位
+  // 实现 accessed / dirty 位，以支持 differential testing [cite: 11]
   if (!pte.accessed || (is_write && !pte.dirty)) {
     pte.accessed = 1;
     if (is_write) {
@@ -97,7 +71,7 @@ static paddr_t page_translate(vaddr_t addr, bool is_write) {
     paddr_write(pte_addr, 4, pte.val);
   }
 
-  // PTE.page_frame 是物理页框号
+  // 返回物理页框号拼接页内偏移 [cite: 6]
   return (pte.page_frame << 12) | offset;
 }
 
