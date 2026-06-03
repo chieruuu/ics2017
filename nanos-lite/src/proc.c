@@ -14,12 +14,10 @@ void load_prog(const char *filename) {
 
   uintptr_t entry = loader(&pcb[i].as, filename);
 
-  Log("load_prog: pcb[%d].as.ptr = %p, entry = %p", i, pcb[i].as.ptr, (void *)entry);
-
-  // TODO: remove the following three lines after you have implemented _umake()
+  // TODO(); 
   current = &pcb[i];
-  _switch(&pcb[i].as);
-  ((void (*)(void))entry)();
+  _switch(&pcb[i].as);           // 切换 CR3 到用户页目录
+  ((void (*)(void))entry)();     // 跳转用户程序
 
   _Area stack;
   stack.start = pcb[i].stack;
