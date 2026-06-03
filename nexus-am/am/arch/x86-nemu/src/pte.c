@@ -68,34 +68,42 @@ void _switch(_Protect *p) {
 
 
 void _map(_Protect *p, void *va, void *pa) {
-  // TODO(); 
+  // TODO();
 
   uintptr_t vaddr = (uintptr_t)va;
   uintptr_t paddr = (uintptr_t)pa;
 
-  // 检查页对齐，原 assert 改为 _halt()
+  // va 和 pa 必须页对齐
   if ((vaddr & 0xfff) != 0 || (paddr & 0xfff) != 0) {
     _halt(1);
   }
 
+  // p->ptr 是该进程页目录基地址
   uint32_t *pdir = (uint32_t *)p->ptr;
+
   uint32_t pdx = (vaddr >> 22) & 0x3ff;
   uint32_t ptx = (vaddr >> 12) & 0x3ff;
 
   uint32_t *pt;
 
+  // 如果 PDE 不存在，则申请一页作为页表
   if ((pdir[pdx] & PTE_P) == 0) {
     pt = (uint32_t *)palloc_f();
 
-    // 不用 memset，手动清零
-    uint8_t *bpt = (uint8_t *)pt;
-    for (int i = 0; i < PGSIZE; i++) bpt[i] = 0;
+    // 手动清零页表，不能用 memset
+    uint8_t *byte_pt = (uint8_t *)pt;
+    for (int i = 0; i < PGSIZE; i++) {
+      byte_pt[i] = 0;
+    }
 
+    // 填写 PDE：页表物理地址 + Present + Write + User
     pdir[pdx] = ((uint32_t)pt & ~0xfff) | PTE_P | PTE_W | PTE_U;
   } else {
+    // PDE 已存在，取出页表基地址
     pt = (uint32_t *)(pdir[pdx] & ~0xfff);
   }
 
+  // 填写 PTE：虚拟页 va -> 物理页 pa
   pt[ptx] = (paddr & ~0xfff) | PTE_P | PTE_W | PTE_U;
 }
 

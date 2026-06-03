@@ -12,18 +12,18 @@ void load_prog(const char *filename) {
   int i = nr_proc ++;
   _protect(&pcb[i].as);
 
-  // TODO: remove the following three lines after you have implemented _umake()
-
-  // 第一阶段：不切换页表，不跳转用户程序
-  current = &pcb[i];                     // 可以设置 current PCB，方便 mm_brk 等操作
-
-  // 只保留这一处定义和调用
   uintptr_t entry = loader(&pcb[i].as, filename);
 
-  // 切换到刚才为用户程序创建的地址空间，并直接跳转（PA4.1 阶段专属操作）
-  _switch(&pcb[i].as);       
-  ((void(*)())entry)();
+  // TODO: remove the following three lines after you have implemented _umake()
+  _switch(&pcb[i].as);
+  current = &pcb[i];
+  ((void (*)(void))entry)();
+
+  _Area stack;
+  stack.start = pcb[i].stack;
+  stack.end = stack.start + sizeof(pcb[i].stack);
+
+  pcb[i].tf = _umake(&pcb[i].as, stack, stack, (void *)entry, NULL, NULL);
 }
-_RegSet* schedule(_RegSet *prev) {
-  return NULL;
-}
+
+
