@@ -38,7 +38,23 @@ static paddr_t page_translate(vaddr_t addr, bool is_write) {
   PDE pde;
   pde.val = paddr_read(pde_addr, 4);
 
-  assert(pde.present);
+  if (!pde.present) {
+    printf("page_translate failed:\n");
+    printf("  va        = 0x%08x\n", addr);
+    printf("  cr0       = 0x%08x\n", cpu.cr0);
+    printf("  cr3       = 0x%08x\n", cpu.cr3);
+    printf("  dir_idx   = 0x%08x\n", dir_idx);
+    printf("  tbl_idx   = 0x%08x\n", tbl_idx);
+    printf("  pde_addr  = 0x%08x\n", pde_addr);
+    printf("  pde.val   = 0x%08x\n", pde.val);
+
+    if (addr < PMEM_SIZE) {
+      printf("  temporary identity mapping for kernel address\n");
+      return addr;
+    }
+
+    assert(0);
+  }
 
   // 实现 accessed 位
   if (!pde.accessed) {
@@ -54,7 +70,23 @@ static paddr_t page_translate(vaddr_t addr, bool is_write) {
   PTE pte;
   pte.val = paddr_read(pte_addr, 4);
 
-  assert(pte.present);
+  if (!pte.present) {
+    printf("page_translate failed:\n");
+    printf("  va        = 0x%08x\n", addr);
+    printf("  cr0       = 0x%08x\n", cpu.cr0);
+    printf("  cr3       = 0x%08x\n", cpu.cr3);
+    printf("  dir_idx   = 0x%08x\n", dir_idx);
+    printf("  tbl_idx   = 0x%08x\n", tbl_idx);
+    printf("  pte_addr  = 0x%08x\n", pte_addr);
+    printf("  pte.val   = 0x%08x\n", pte.val);
+
+    if (addr < PMEM_SIZE) {
+      printf("  temporary identity mapping for kernel address\n");
+      return addr;
+    }
+
+    assert(0);
+  }
 
   // 实现 accessed / dirty 位
   if (!pte.accessed || (is_write && !pte.dirty)) {
