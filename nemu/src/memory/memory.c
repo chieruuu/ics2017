@@ -95,28 +95,42 @@ void paddr_write(paddr_t addr, int len, uint32_t data) {
 
 
 uint32_t vaddr_read(vaddr_t addr, int len) {
-  if (!paging_enabled()) {
-    return paddr_read(addr, len);
+  if (paging_enabled()) {
+    // 检查是否跨页：当前地址在页内的偏移量 + 读取长度 > 4096
+    if (((addr & 0xfff) + len) > 0x1000) {
+      /* 跨页处理：逐个字节读取并拼接 */
+      uint32_t data = 0;
+      for (int i = 0; i < len; i++) {
+        paddr_t paddr = page_translate(addr + i, false);
+        uint32_t b = paddr_read(paddr, 1); // 每次读 1 字节
+        data |= (b << (i * 8));            // 拼接到正确的位置
+      }
+      return data;
+    } else {
+      paddr_t paddr = page_translate(addr, false);
+      return paddr_read(paddr, len);
+    }
   }
-
-  // 先不处理跨页访问
-  assert((addr & 0xfff) + len <= PAGE_SIZE);
-
-  paddr_t paddr = page_translate(addr, false);
-  return paddr_read(paddr, len);
+  return paddr_read(addr, len);
 }
 
+
 void vaddr_write(vaddr_t addr, int len, uint32_t data) {
-  if (!paging_enabled()) {
-    paddr_write(addr, len, data);
-    return;
+  if (paging_enabled()) {
+    if (((addr & 0xfff) + len) > 0x1000) {
+      /* 跨页处理：逐个字节写入 */
+      for (int i = 0; i < len; i++) {
+        paddr_t paddr = page_translate(addr + i, true);
+        paddr_write(paddr, 1, (data >> (i * 8)) & 0xff); // 每次写 1 字节
+      }
+      return;
+    } else {
+      paddr_t paddr = page_translate(addr, true);
+      paddr_write(paddr, len, data);
+      return;
+    }
   }
-
-  // 先不处理跨页访问
-  assert((addr & 0xfff) + len <= PAGE_SIZE);
-
-  paddr_t paddr = page_translate(addr, true);
-  paddr_write(paddr, len, data);
+  paddr_write(addr, len, data);
 }
 
 
