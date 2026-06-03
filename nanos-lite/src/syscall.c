@@ -2,6 +2,8 @@
 #include "syscall.h"
 #include "fs.h"
 
+extern int mm_brk(uint32_t new_brk);
+
 _RegSet* do_syscall(_RegSet *r) {
   uintptr_t a[4];
   a[0] = SYSCALL_ARG1(r); // 系统调用号
@@ -19,7 +21,9 @@ _RegSet* do_syscall(_RegSet *r) {
       break;
 
     case SYS_brk:
-      SYSCALL_ARG1(r) = 0; // 堆区分配总是成功
+      // a[1] 通常存放的是系统调用的第一个参数（即新的 brk 地址）
+      // 将 mm_brk 分配物理页的结果返回给寄存器
+      r->eax = mm_brk(a[1]); 
       break;
 
     // 文件系统相关的系统调用
