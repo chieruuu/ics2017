@@ -16,29 +16,24 @@ make_EHelper(lidt) {
   print_asm_template1(lidt);
 }
 
+
 make_EHelper(mov_r2cr) {
-  // TODO();
-
-  // 0f 22 /r: mov r32 -> cr
-  // ModR/M.reg 表示控制寄存器编号，ModR/M.r/m 表示通用寄存器编号
-  // 译码后：
-  //   id_dest->reg 是 CR 编号
-  //   id_src->val 是通用寄存器的值
-
-  switch (id_dest->reg) {
+  // 注意：在 NEMU 的译码机制下，id_src 存放的是 CR 编号，id_dest 存放的是通用寄存器
+  switch (id_src->reg) {
     case 0:
-      cpu.cr0 = id_src->val;
+      cpu.cr0 = id_dest->val;
       break;
     case 3:
-      cpu.cr3 = id_src->val;
+      cpu.cr3 = id_dest->val;
       break;
     default:
-      panic("unsupported control register cr%d", id_dest->reg);
+      panic("unsupported control register cr%d", id_src->reg);
   }
-
-
-  print_asm("movl %%%s,%%cr%d", reg_name(id_src->reg, 4), id_dest->reg);
+  
+  // 打印汇编时也要对应换过来，AT&T 格式为 movl %eax, %cr3
+  print_asm("movl %%%s,%%cr%d", reg_name(id_dest->reg, 4), id_src->reg);
 }
+
 
 make_EHelper(mov_cr2r) {
   // TODO();
