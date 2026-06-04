@@ -91,8 +91,8 @@ static inline void restart() {
   // 初始化控制寄存器
   // CR0 初始值按讲义要求设置为 0x60000011
   // 注意此时 PG 位仍然是 0，分页还没有开启
-  cpu.cr0 = 0x60000011;
-  cpu.cr3 = 0;
+  cpu.cr0.val = 0x60000011;
+  cpu.cr3.val = 0;
 
 #ifdef DIFF_TEST
   init_qemu_reg();

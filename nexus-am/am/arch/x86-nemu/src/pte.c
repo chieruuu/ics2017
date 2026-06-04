@@ -65,46 +65,20 @@ void _switch(_Protect *p) {
   set_cr3(p->ptr);
 }
 
-
-
 void _map(_Protect *p, void *va, void *pa) {
-  // TODO();
+  PDE *pdir = p->ptr;
+  uint32_t pd_index = ((uint32_t)va) >> 22 & 0x3ff;
+  PTE *pt = NULL;
+  uint32_t pt_index = ((uint32_t)va) >> 12 & 0x3ff;
 
-  uintptr_t vaddr = (uintptr_t)va;
-  uintptr_t paddr = (uintptr_t)pa;
-
-  // va 和 pa 必须页对齐
-  if ((vaddr & 0xfff) != 0 || (paddr & 0xfff) != 0) {
-    _halt(1);
-  }
-
-  // p->ptr 是该进程页目录基地址
-  uint32_t *pdir = (uint32_t *)p->ptr;
-
-  uint32_t pdx = (vaddr >> 22) & 0x3ff;
-  uint32_t ptx = (vaddr >> 12) & 0x3ff;
-
-  uint32_t *pt;
-
-  // 如果 PDE 不存在，则申请一页作为页表
-  if ((pdir[pdx] & PTE_P) == 0) {
-    pt = (uint32_t *)palloc_f();
-
-    // 手动清零页表，不能用 memset
-    uint8_t *byte_pt = (uint8_t *)pt;
-    for (int i = 0; i < PGSIZE; i++) {
-      byte_pt[i] = 0;
-    }
-
-    // 填写 PDE：页表物理地址 + Present + Write + User
-    pdir[pdx] = ((uint32_t)pt & ~0xfff) | PTE_P | PTE_W | PTE_U;
+  if (pdir[pd_index] & PTE_P) {
+    pt = (PTE *)(pdir[pd_index] & ~0xfff);
   } else {
-    // PDE 已存在，取出页表基地址
-    pt = (uint32_t *)(pdir[pdx] & ~0xfff);
+    pt = (PTE *)palloc_f();
+    pdir[pd_index] = ((uint32_t)pt & ~0xfff) | PTE_P;
   }
 
-  // 填写 PTE：虚拟页 va -> 物理页 pa
-  pt[ptx] = (paddr & ~0xfff) | PTE_P | PTE_W | PTE_U;
+  pt[pt_index] = ((uint32_t)pa & ~0xfff) | PTE_P;
 }
 
 
@@ -112,5 +86,23 @@ void _unmap(_Protect *p, void *va) {
 }
 
 _RegSet *_umake(_Protect *p, _Area ustack, _Area kstack, void *entry, char *const argv[], char *const envp[]) {
-  return NULL;
+   extern void *memcpy(void *,const void*,int);
+  //设置_start()的栈帧
+  int arg1=0;
+  char *arg2=NULL;
+  memcpy((void*)ustack.end-4,(void*)arg2,4);
+  memcpy((void*)ustack.end-8,(void*)arg2,4);
+  memcpy((void*)ustack.end-12,(void*)arg1,4);
+  memcpy((void*)ustack.end-16,(void*)arg1,4);
+  //trapframe
+  _RegSet tf;
+  tf.eflags=0x02;//|FL_IF;
+  tf.cs=8;
+  tf.eip=(uintptr_t)entry;//返回地址为entry
+  void *ptf=(void*)(ustack.end-16-sizeof(_RegSet));//tf的基址
+  memcpy(ptf,(void*)&tf,sizeof(_RegSet));//把tf压栈
+
+    return (_RegSet*)ptf;
+
+
 }

@@ -16,7 +16,7 @@ uint8_t pmem[PMEM_SIZE];
 
 
 static inline bool paging_enabled() {
-  return (cpu.cr0 & 0x80000000) != 0;
+  return cpu.cr0.protect_enable && cpu.cr0.paging;
 }
 
 static paddr_t page_translate(vaddr_t addr, bool is_write) {
@@ -25,7 +25,7 @@ static paddr_t page_translate(vaddr_t addr, bool is_write) {
   uint32_t offset  = addr & 0xfff;
 
   // CR3 保存页目录物理基址，高 20 位有效 [cite: 6]
-  paddr_t pdir_base = cpu.cr3 & ~0xfff;
+  paddr_t pdir_base = cpu.cr3.val & ~0xfff;
 
   // 读 PDE
   paddr_t pde_addr = pdir_base + dir_idx * 4;

@@ -7,57 +7,44 @@ void diff_test_skip_nemu();
 void raise_intr(uint8_t NO, vaddr_t ret_addr);
 
 make_EHelper(lidt) {
-  // TODO();
-  paddr_t pa = id_dest->addr;
-
-  cpu.idtr.limit = paddr_read(pa, 2);
-  cpu.idtr.base  = paddr_read(pa + 2, 4);
-
+  rtl_li(&t0, id_dest->addr);
+  rtl_li(&cpu.idtr.limit, vaddr_read(t0, 2));
+  rtl_li(&cpu.idtr.base, vaddr_read(t0 + 2, 4));
+  if(decoding.is_operand_size_16)
+    cpu.idtr.base &= 0x00ffffff;
   print_asm_template1(lidt);
 }
 
 
 make_EHelper(mov_r2cr) {
-  // 注意：在 NEMU 的译码机制下，id_src 存放的是 CR 编号，id_dest 存放的是通用寄存器
-  switch (id_src->reg) {
+  switch (id_dest->reg) {
     case 0:
-      cpu.cr0 = id_dest->val;
+      cpu.cr0.val = id_src->val;
       break;
     case 3:
-      cpu.cr3 = id_dest->val;
+      cpu.cr3.val = id_src->val;
       break;
     default:
-      panic("unsupported control register cr%d", id_src->reg);
+      panic("unsupported control register cr%d", id_dest->reg);
   }
-  
-  // 打印汇编时也要对应换过来，AT&T 格式为 movl %eax, %cr3
-  print_asm("movl %%%s,%%cr%d", reg_name(id_dest->reg, 4), id_src->reg);
+
+  print_asm("movl %%%s,%%cr%d", reg_name(id_src->reg, 4), id_dest->reg);
 }
 
 
 make_EHelper(mov_cr2r) {
-  // TODO();
-
-  // 0f 20 /r: mov cr -> r32
-  // ModR/M.reg 表示控制寄存器编号，ModR/M.r/m 表示通用寄存器编号
-  // 译码后：
-  //   id_src->reg 是 CR 编号
-  //   id_dest 是目标通用寄存器
-
-  switch (id_src->reg) {
+  switch (id_dest->reg) {
     case 0:
-      t0 = cpu.cr0;
+      operand_write(id_src, &cpu.cr0.val);
       break;
     case 3:
-      t0 = cpu.cr3;
+      operand_write(id_src, &cpu.cr3.val);
       break;
     default:
-      panic("unsupported control register cr%d", id_src->reg);
+      panic("unsupported control register cr%d", id_dest->reg);
   }
 
-  operand_write(id_dest, &t0);
-
-  print_asm("movl %%cr%d,%%%s", id_src->reg, reg_name(id_dest->reg, 4));
+  print_asm("movl %%cr%d,%%%s", id_dest->reg, reg_name(id_src->reg, 4));
 
 #ifdef DIFF_TEST
   diff_test_skip_qemu();
@@ -65,15 +52,7 @@ make_EHelper(mov_cr2r) {
 }
 
 make_EHelper(int) {
-  // TODO();
-
-  // id_dest->val 存放了译码阶段解析出来的 8 位中断号立即数
-  uint8_t NO = id_dest->val & 0xff;
-  
-  // 调用你之前实现的 raise_intr，传入中断号和返回地址 (下一条指令的EIP)
-  raise_intr(NO, decoding.seq_eip);
-  
-
+  raise_intr(id_dest->val, decoding.seq_eip);
   print_asm("int %s", id_dest->str);
 
 #ifdef DIFF_TEST
@@ -83,12 +62,10 @@ make_EHelper(int) {
 
 make_EHelper(iret) {
   rtl_pop(&decoding.jmp_eip);
-  decoding.is_jmp = 1; 
-  
-  rtl_pop(&t0);
-  
+  decoding.is_jmp = 1;
+  rtl_pop(&cpu.cs);
   rtl_pop(&cpu.eflags.val);
-  
+
   print_asm("iret");
 }
 

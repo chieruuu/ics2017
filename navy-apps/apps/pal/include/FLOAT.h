@@ -5,24 +5,23 @@
 
 typedef int FLOAT;
 
+#define FLOAT_FRACTION_BITS 16
+#define FLOAT_ONE (1 << FLOAT_FRACTION_BITS)
+
 static inline int F2int(FLOAT a) {
-  assert(0);
-  return 0;
+  return a >> FLOAT_FRACTION_BITS;
 }
 
 static inline FLOAT int2F(int a) {
-  assert(0);
-  return 0;
+  return a << FLOAT_FRACTION_BITS;
 }
 
 static inline FLOAT F_mul_int(FLOAT a, int b) {
-  assert(0);
-  return 0;
+  return a * b;
 }
 
 static inline FLOAT F_div_int(FLOAT a, int b) {
-  assert(0);
-  return 0;
+  return a / b;
 }
 
 FLOAT f2F(float);

@@ -14,14 +14,25 @@ void load_prog(const char *filename) {
 
   uintptr_t entry = loader(&pcb[i].as, filename);
 
-  // TODO(); 
-  current = &pcb[i];
-  _switch(&pcb[i].as);           // 切换 CR3 到用户页目录
-  ((void (*)(void))entry)();     // 跳转用户程序
-
   _Area stack;
   stack.start = pcb[i].stack;
   stack.end = stack.start + sizeof(pcb[i].stack);
 
   pcb[i].tf = _umake(&pcb[i].as, stack, stack, (void *)entry, NULL, NULL);
+}
+
+// 进程调度
+_RegSet* schedule(_RegSet *prev) {
+  if(current != NULL) {
+    current->tf = prev;  // 保存当前进程的上下文
+  }
+  else {
+    current = &pcb[0];   // 初始进程为 0 号进程
+  }
+
+  // 始终运行 pcb[0]（pal）
+  current = &pcb[0];
+
+  _switch(&current->as);  // 切换虚拟地址空间
+  return current->tf;
 }

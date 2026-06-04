@@ -10,23 +10,37 @@ static const char *keyname[256] __attribute__((used)) = {
   _KEYS(NAME)
 };
 
+// F12 键切换游戏标志
+int current_game = 0;
+extern off_t fs_lseek(int fd, off_t offset, int whence);
+
 size_t events_read(void *buf, size_t len) {
   int key = _read_key();
-  bool is_keydown = false;
+  bool down = false;
 
   if (key & 0x8000) {
     key ^= 0x8000;
-    is_keydown = true;
+    down = true;
   }
 
   if (key == _KEY_NONE) {
-    sprintf(buf, "t %d\n", _uptime());
-  } else {
-    sprintf(buf, "k%s %s\n", is_keydown ? "d" : "u", keyname[key]);
+    // 没有按键事件，返回定时器时间
+    unsigned long t = _uptime();
+    sprintf(buf, "t %d\n", t);
   }
+  else {
+    // 有按键事件，返回按键状态
+    sprintf(buf, "%s %s\n", down ? "kd" : "ku", keyname[key]);
 
-  // 用 strlen，绕过 klib 预编译 bug 
-  return strlen((char *)buf); 
+    // F12 键按下时切换游戏
+    if(key == 13 && down) {  // F12 DOWN
+      current_game = (current_game == 0 ? 1 : 0);
+      // 将 /proc/dispinfo 文件的偏移量归零，否则会报错
+      fs_lseek(5, 0, 0);
+    }
+    Log("Get key: %d %s %s\n", key, keyname[key], down ? "down" : "up");
+  }
+  return strlen(buf);
 }
 
 void dispinfo_read(void *buf, off_t offset, size_t len) {
