@@ -30,8 +30,19 @@ _RegSet* schedule(_RegSet *prev) {
     current = &pcb[0];   // 初始进程为 0 号进程
   }
 
-  // 始终运行 pcb[0]（pal）
-  current = &pcb[0];
+  static int num = 0;
+  static const int freq = 1000;
+
+  if(num == freq) {
+    // 每 1000 次中断，切换到 hello 让它输出
+    current = &pcb[1];
+    num = 0;
+  }
+  else {
+    // 平时运行 pal
+    current = &pcb[0];
+    num++;
+  }
 
   _switch(&current->as);  // 切换虚拟地址空间
   return current->tf;
