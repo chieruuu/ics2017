@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <assert.h>
 
+// 计算两个定点数的乘法，返回的结果仍然是定点数
 FLOAT F_mul_F(FLOAT a, FLOAT b) {
   // 计算 (a * b) >> 16
   // imull结果在edx:eax中，右移16位 = (edx<<16) | (eax>>16)
@@ -18,6 +19,7 @@ FLOAT F_mul_F(FLOAT a, FLOAT b) {
   return (FLOAT)result;
 }
 
+// 计算两个定点数的除法，返回的结果仍然是定点数
 FLOAT F_div_F(FLOAT a, FLOAT b) {
   assert(b != 0);
   // 计算 (a << 16) / b
@@ -38,6 +40,7 @@ FLOAT F_div_F(FLOAT a, FLOAT b) {
   return (FLOAT)result;
 }
 
+// 把 C 语言中的 float 常量转换为 FLOAT 定点数
 FLOAT f2F(float a) {
   /* 从float的位模式提取信息，转换为FLOAT定点数
    * float格式: 1位符号 + 8位指数 + 23位尾数
@@ -74,12 +77,14 @@ FLOAT f2F(float a) {
   return sign * result;
 }
 
+// 返回定点数的绝对值
 FLOAT Fabs(FLOAT a) {
   return a < 0 ? -a : a;
 }
 
 /* Functions below are already implemented */
 
+// 计算定点数平方根
 FLOAT Fsqrt(FLOAT x) {
   FLOAT dt, t = int2F(2);
 
@@ -91,6 +96,7 @@ FLOAT Fsqrt(FLOAT x) {
   return t;
 }
 
+// Fpow 实际用于计算立方根，也就是近似计算
 FLOAT Fpow(FLOAT x, FLOAT y) {
   /* we only compute x^0.333 */
   FLOAT t2, dt, t = int2F(2);

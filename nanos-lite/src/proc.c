@@ -8,6 +8,7 @@ PCB *current = NULL;
 
 uintptr_t loader(_Protect *as, const char *filename);
 
+// 创建一个进程控制块 PCB，为用户程序建立独立地址空间，加载程序内容，并构造初始用户态上下文
 void load_prog(const char *filename) {
   int i = nr_proc ++;
   _protect(&pcb[i].as);
@@ -21,7 +22,7 @@ void load_prog(const char *filename) {
   pcb[i].tf = _umake(&pcb[i].as, stack, stack, (void *)entry, NULL, NULL);
 }
 
-// 进程调度
+// 保存当前进程上下文，选择下一个要运行的进程，切换地址空间，并返回下一个进程的 trap frame
 _RegSet* schedule(_RegSet *prev) {
   if(current != NULL) {
     current->tf = prev;  // 保存当前进程的上下文

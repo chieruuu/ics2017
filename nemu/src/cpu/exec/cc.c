@@ -1,60 +1,160 @@
 #include "cpu/rtl.h"
 
-/* Condition Code */
+// ============================================================================
+// 条件码判断模块（Condition Code）
+// 
+// x86 指令集中的条件跳转指令（如 jz, jb, jl 等）依赖 EFLAGS 寄存器中的标志位
+// 来判断是否跳转。本函数根据条件码子类型从 EFLAGS 中提取相应的标志位，并
+// 判断条件是否成立。
+// ============================================================================
 
+/**
+ * @brief 根据当前 EFLAGS 和条件码子类型判断条件是否成立
+ * 
+ * @param dest 输出参数，条件成立时置1，否则置0
+ * @param subcode 条件码子类型编码（低4位）
+ * 
+ * subcode 编码规则：
+ * - 低3位 (bit[2:0]): 条件码类型
+ * - bit[0]: 取反标志（1表示条件取反）
+ * 
+ * 条件码对照表（subcode & 0xE）：
+ * | 编码 | 条件码 | 含义 | 判断条件 |
+ * |------|--------|------|----------|
+ * | 0x0  | O      | 溢出 | OF=1     |
+ * | 0x2  | B      | 低于（无符号<） | CF=1 |
+ * | 0x4  | E      | 等于 | ZF=1     |
+ * | 0x6  | BE     | 低于或等于（无符号<=） | CF=1 或 ZF=1 |
+ * | 0x8  | S      | 符号为负 | SF=1     |
+ * | 0xA  | L      | 小于（有符号<） | SF != OF |
+ * | 0xC  | LE     | 小于或等于（有符号<=） | (SF != OF) 或 ZF=1 |
+ * | 0xE  | P      | 奇偶校验 | PF=1（本模拟器不支持） |
+ * 
+ * 取反版本（subcode & 0x1 = 1）：
+ * - NO: 不溢出 (OF=0)
+ * - NB: 不低于 (CF=0)
+ * - NE: 不等于 (ZF=0)
+ * - NBE: 不低于且不等于 (CF=0 且 ZF=0)
+ * - NS: 非负 (SF=0)
+ * - NL: 不小于 (SF == OF)
+ * - NLE: 不小于且不等于 ((SF == OF) 且 ZF=0)
+ * - NP: 奇偶性为奇 (PF=0)
+ */
 void rtl_setcc(rtlreg_t* dest, uint8_t subcode) {
+  // 提取取反标志：bit[0]为1表示条件取反
   bool invert = subcode & 0x1;
+  
+  // 条件码枚举定义（仅使用低3位）
   enum {
-    CC_O, CC_NO, CC_B,  CC_NB,
-    CC_E, CC_NE, CC_BE, CC_NBE,
-    CC_S, CC_NS, CC_P,  CC_NP,
-    CC_L, CC_NL, CC_LE, CC_NLE
+    CC_O  = 0x0,  // Overflow
+    CC_NO = 0x1,  // Not Overflow
+    CC_B  = 0x2,  // Below (unsigned <)
+    CC_NB = 0x3,  // Not Below
+    CC_E  = 0x4,  // Equal (Zero)
+    CC_NE = 0x5,  // Not Equal (Not Zero)
+    CC_BE = 0x6,  // Below or Equal (unsigned <=)
+    CC_NBE= 0x7,  // Not Below or Equal
+    CC_S  = 0x8,  // Sign (negative)
+    CC_NS = 0x9,  // Not Sign (non-negative)
+    CC_P  = 0xA,  // Parity (even)
+    CC_NP = 0xB,  // Not Parity (odd)
+    CC_L  = 0xC,  // Less (signed <)
+    CC_NL = 0xD,  // Not Less
+    CC_LE = 0xE,  // Less or Equal (signed <=)
+    CC_NLE= 0xF   // Not Less or Equal
   };
 
-  // TODO: Query EFLAGS to determine whether the condition code is satisfied.
-  // dest <- ( cc is satisfied ? 1 : 0)
+  // 根据条件码类型判断条件是否成立
+  // subcode & 0xE 用于屏蔽取反位，获取基础条件码类型
   switch (subcode & 0xe) {
+    // ----------------------------------------------------------------------
+    // CC_O: Overflow - 溢出标志
+    // 条件：OF=1（有符号运算溢出）
+    // ----------------------------------------------------------------------
     case CC_O:  
-      rtl_get_OF(dest);
+      rtl_get_OF(dest);  // 直接获取OF标志位
       break;
 
+    // ----------------------------------------------------------------------
+    // CC_B: Below - 低于（无符号比较）
+    // 条件：CF=1（无符号运算产生借位）
+    // 用于判断无符号数比较：dest < src
+    // ----------------------------------------------------------------------
     case CC_B:  
-      rtl_get_CF(dest);
+      rtl_get_CF(dest);  // 直接获取CF标志位
       break;
 
+    // ----------------------------------------------------------------------
+    // CC_E: Equal - 等于
+    // 条件：ZF=1（运算结果为0）
+    // 用于判断：dest == src
+    // ----------------------------------------------------------------------
     case CC_E:  
-      rtl_get_ZF(dest);
+      rtl_get_ZF(dest);  // 直接获取ZF标志位
       break;
 
+    // ----------------------------------------------------------------------
+    // CC_BE: Below or Equal - 低于或等于（无符号比较）
+    // 条件：CF=1 或 ZF=1
+    // 用于判断无符号数比较：dest <= src
+    // ----------------------------------------------------------------------
     case CC_BE: 
-      rtl_get_CF(&t0);
-      rtl_get_ZF(&t1);
-      rtl_or(dest, &t0, &t1); 
+      rtl_get_CF(&t0);   // 获取CF标志
+      rtl_get_ZF(&t1);   // 获取ZF标志
+      rtl_or(dest, &t0, &t1);  // dest = CF OR ZF
       break;
 
+    // ----------------------------------------------------------------------
+    // CC_S: Sign - 符号为负
+    // 条件：SF=1（运算结果最高位为1，表示负数）
+    // ----------------------------------------------------------------------
     case CC_S:  
-      rtl_get_SF(dest);
+      rtl_get_SF(dest);  // 直接获取SF标志位
       break;
 
+    // ----------------------------------------------------------------------
+    // CC_L: Less - 小于（有符号比较）
+    // 条件：SF != OF（符号标志与溢出标志不同）
+    // 用于判断有符号数比较：dest < src
+    // 
+    // 原理：当SF和OF不同时，表示有符号比较结果为负
+    // - 如果没有溢出(OF=0)：SF=1表示结果为负
+    // - 如果有溢出(OF=1)：SF=0表示实际结果为负（溢出导致符号翻转）
+    // ----------------------------------------------------------------------
     case CC_L:  
-      rtl_get_SF(&t0);
-      rtl_get_OF(&t1);
-      rtl_xor(dest, &t0, &t1); 
+      rtl_get_SF(&t0);   // 获取SF标志
+      rtl_get_OF(&t1);   // 获取OF标志
+      rtl_xor(dest, &t0, &t1);  // dest = SF XOR OF（不同为1）
       break;
 
+    // ----------------------------------------------------------------------
+    // CC_LE: Less or Equal - 小于或等于（有符号比较）
+    // 条件：(SF != OF) 或 ZF=1
+    // 用于判断有符号数比较：dest <= src
+    // ----------------------------------------------------------------------
     case CC_LE: 
-      rtl_get_SF(&t0);
-      rtl_get_OF(&t1);
-      rtl_xor(&t0, &t0, &t1); 
-      rtl_get_ZF(&t1);
-      rtl_or(dest, &t0, &t1); 
+      rtl_get_SF(&t0);   // 获取SF标志
+      rtl_get_OF(&t1);   // 获取OF标志
+      rtl_xor(&t0, &t0, &t1);   // t0 = SF XOR OF（小于条件）
+      rtl_get_ZF(&t1);   // 获取ZF标志（等于条件）
+      rtl_or(dest, &t0, &t1);   // dest = (SF XOR OF) OR ZF
       break;
 
+    // ----------------------------------------------------------------------
+    // 默认情况：不应该到达这里
+    // ----------------------------------------------------------------------
     default: panic("should not reach here");
+    
+    // ----------------------------------------------------------------------
+    // CC_P: Parity - 奇偶校验（本模拟器不支持）
+    // PF标志用于判断结果中1的个数是否为偶数
+    // ----------------------------------------------------------------------
     case CC_P: panic("n86 does not have PF");
   }
 
+  // 如果取反标志为1，对结果取反
+  // 例如：CC_O（OF=1）取反后变成 CC_NO（OF=0）
   if (invert) {
-    rtl_xori(dest, dest, 0x1);
+    rtl_xori(dest, dest, 0x1);  // dest = dest XOR 1（0变1，1变0）
   }
 }

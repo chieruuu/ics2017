@@ -3,6 +3,7 @@
 #define NAME(key) \
   [_KEY_##key] = #key,
 
+// 保存屏幕信息字符串
 static char dispinfo[128] __attribute__((used));
 
 static const char *keyname[256] __attribute__((used)) = {
@@ -14,6 +15,7 @@ static const char *keyname[256] __attribute__((used)) = {
 int current_game = 0;
 extern off_t fs_lseek(int fd, off_t offset, int whence);
 
+// 从键盘和时钟设备读取事件，并格式化成 NDL 能识别的字符串
 size_t events_read(void *buf, size_t len) {
   int key = _read_key();
   bool down = false;
@@ -43,11 +45,13 @@ size_t events_read(void *buf, size_t len) {
   return strlen(buf);
 }
 
+// 读取屏幕信息字符串
 void dispinfo_read(void *buf, off_t offset, size_t len) {
   // 直接拷贝即可，外层的 fs_read 会负责处理越界和长度问题
   strncpy(buf, dispinfo + offset, len);
 }
 
+// fb_write 把用户给的一段像素数据，转换成屏幕坐标，然后画到屏幕上显示出来
 void fb_write(const void *buf, off_t offset, size_t len) {
   // 偏移量除以 4 得到像素的线性索引
   int pixel_offset = offset / 4; 
@@ -61,7 +65,7 @@ void fb_write(const void *buf, off_t offset, size_t len) {
 }
 
 
-
+// 初始化设备，包括屏幕、键盘、鼠标等
 void init_device() {
   _ioe_init();
 

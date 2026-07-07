@@ -1,35 +1,91 @@
 #include "common.h"
 #include "fs.h"
 #include "memory.h"
+
+// ============================================================================
+// 用户程序默认加载地址
+// 0x8048000 是 Linux ELF 可执行文件的默认加载地址（text segment 起始地址）
+// ============================================================================
 #define DEFAULT_ENTRY ((void *)0x8048000)
 
+// ============================================================================
+// ramdisk 操作函数声明（用于文件系统底层访问）
+// ============================================================================
 
-// 从ramdisk中`offset`偏移处的`len`字节读入到`buf`中
+// 从 ramdisk 中 offset 偏移处读取 len 字节到 buf
 void ramdisk_read(void *buf, off_t offset, size_t len);
 
-// 把`buf`中的`len`字节写入到ramdisk中`offset`偏移处
+// 将 buf 中的 len 字节写入 ramdisk 的 offset 偏移处
 void ramdisk_write(const void *buf, off_t offset, size_t len);
 
-// 返回ramdisk的大小, 单位为字节
+// 返回 ramdisk 的总大小（字节数）
 size_t get_ramdisk_size();
-uintptr_t loader(_Protect *as, const char *filename) {
-  int fd = fs_open(filename, 0, 0);
-  int bytes = fs_filesz(fd);
-  int n = bytes / PGSIZE;
-  int m = bytes % PGSIZE;
-  int i;
-  void *pa;
 
+// ============================================================================
+// loader 函数：用户程序加载器
+// 
+// 功能：将用户程序从 ramdisk 文件系统加载到内存，并建立虚拟地址映射
+// 
+// 参数：
+//   as    - 进程的地址空间描述符（用于页表操作）
+//   filename - 要加载的用户程序文件名
+// 
+// 返回值：
+//   用户程序的入口地址（DEFAULT_ENTRY）
+// 
+// 加载流程：
+// 1. 打开用户程序文件
+// 2. 获取文件大小
+// 3. 按页为单位分配物理内存并建立映射
+// 4. 将文件内容逐页读取到物理内存
+// 5. 返回程序入口地址
+// ============================================================================
+uintptr_t loader(_Protect *as, const char *filename) {
+  // 1. 打开用户程序文件
+  // fs_open 返回文件描述符 fd，用于后续文件操作
+  int fd = fs_open(filename, 0, 0);
+  
+  // 2. 获取文件大小（字节数）
+  int bytes = fs_filesz(fd);
+  
+  // 3. 计算需要多少个完整页面
+  // PGSIZE 是页面大小（通常为 4KB = 4096 字节）
+  int n = bytes / PGSIZE;
+  
+  // 4. 计算剩余不足一页的字节数
+  int m = bytes % PGSIZE;
+  
+  // 5. 循环变量和物理地址指针
+  int i;
+  void *pa;  // pa = physical address（物理地址）
+
+  // ========================================================================
+  // 第一阶段：加载完整页面
+  // ========================================================================
   for (i = 0; i < n; i++) {
+    // a) 分配一个新的物理页面（返回物理地址）
     pa = new_page();
+    
+    // b) 建立虚拟地址到物理地址的映射
+    //    虚拟地址：DEFAULT_ENTRY + i * PGSIZE（从默认入口地址开始，逐页递增）
+    //    物理地址：pa（刚分配的物理页面）
     _map(as, DEFAULT_ENTRY + i * PGSIZE, pa);
+    
+    // c) 从文件中读取一页大小的数据到物理页面
     fs_read(fd, pa, PGSIZE);
   }
 
-  pa = new_page();
-  _map(as, DEFAULT_ENTRY + i * PGSIZE, pa);
-  fs_read(fd, pa, m);
+  // ========================================================================
+  // 第二阶段：加载剩余部分（不足一页）
+  // ========================================================================
+  // 如果文件大小不是页面大小的整数倍，处理剩余部分
+  pa = new_page();                                    // 分配物理页面
+  _map(as, DEFAULT_ENTRY + i * PGSIZE, pa);          // 建立映射
+  fs_read(fd, pa, m);                                // 读取剩余 m 字节
 
-  fs_close(fd);
-  return (uintptr_t)DEFAULT_ENTRY;
+  // ========================================================================
+  // 第三阶段：清理并返回
+  // ========================================================================
+  fs_close(fd);                                      // 关闭文件
+  return (uintptr_t)DEFAULT_ENTRY;                   // 返回程序入口地址
 }

@@ -1,6 +1,20 @@
 #include <am.h>
 #include <klib.h>
 
+// video test 是 AM 测试程序中的显示测试，用来验证 NEMU 的 VGA / framebuffer 是否实现正确。
+
+// 它不是测试真实显卡，而是通过 AM 图形接口画图，检查 NEMU 能不能把图像显示到 SDL 窗口中。
+
+// video test 测试程序
+//   ↓
+// 调用 AM 图形接口 _draw_rect() / _draw_sync()
+//   ↓
+// AM x86-nemu 后端把像素写入 NEMU 的显示设备
+//   ↓
+// NEMU 的 VGA / framebuffer 保存像素
+//   ↓
+// SDL 窗口刷新显示
+
 const int FPS = 30;
 const int N = 32;
 

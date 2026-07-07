@@ -9,6 +9,13 @@ typedef struct {
   int width;
 } opcode_entry;
 
+/**
+ * EX(func)	只绑定执行函数，不需要额外译码，例如 ret、nop
+ * IDEX(decode, exec)	先调用译码函数 decode，再调用执行函数 exec
+ * IDEXW(decode, exec, width)	和 IDEX 类似，但强制指定操作数宽度
+ * EMPTY	表示该 opcode 暂未实现或非法
+ * make_group(gp, ...)	定义通过 ModR/M 的 reg 字段继续区分的操作码扩展组
+ */
 #define IDEXW(id, ex, w)   {concat(decode_, id), concat(exec_, ex), w}
 #define IDEX(id, ex)       IDEXW(id, ex, 0)
 #define EXW(ex, w)         {NULL, concat(exec_, ex), w}
@@ -264,6 +271,7 @@ static inline void update_eip(void) {
   cpu.eip = (decoding.is_jmp ? (decoding.is_jmp = 0, decoding.jmp_eip) : decoding.seq_eip);
 }
 
+// 每条指令执行完成后，检查是否有待处理的外部中断。如果 cpu.INTR == true 且 cpu.eflags.IF == 1，则触发定时器中断。
 void exec_wrapper(bool print_flag) {
 #ifdef DEBUG
   decoding.p = decoding.asm_buf;

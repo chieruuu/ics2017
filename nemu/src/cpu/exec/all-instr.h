@@ -1,3 +1,4 @@
+// 集中声明所有执行辅助函数
 #include "cpu/exec.h"
 
 make_EHelper(mov);

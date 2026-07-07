@@ -30,6 +30,7 @@ void cpu_exec(uint64_t n) {
 
 #ifdef DEBUG
     /* TODO: check watchpoints here. */
+    // 检查所有监视点是否被命中
     if (check_watchpoint()) {
       nemu_state = NEMU_STOP; 
     }

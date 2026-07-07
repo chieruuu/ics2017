@@ -1,3 +1,4 @@
+// RTL 用来把复杂的 x86 指令拆成更基本的寄存器、内存、运算和标志位操作。
 #ifndef __RTL_H__
 #define __RTL_H__
 
@@ -124,16 +125,19 @@ make_rtl_setget_eflags(OF)
 make_rtl_setget_eflags(ZF)
 make_rtl_setget_eflags(SF)
 
+// rtl_mv 对应最简单的数据传送操作，把一个寄存器的值转移到另一个寄存器，将 src1 指向的 RTL 寄存器值复制到 dest
 static inline void rtl_mv(rtlreg_t* dest, const rtlreg_t *src1) {
   // dest <- src1
   *dest = *src1;
 }
 
+// rtl_not 对应按位取反操作，把 dest 中的值按位取反
 static inline void rtl_not(rtlreg_t* dest) {
   // dest <- ~dest
   *dest = ~(*dest);
 }
 
+// rtl_sext 对应符号扩展操作，按照 width 指定的操作数宽度，对 src1 进行符号扩展并写入 dest
 static inline void rtl_sext(rtlreg_t* dest, const rtlreg_t* src1, int width) {
   // dest <- signext(src1[(width * 8 - 1) .. 0])
   switch (width) {
@@ -144,6 +148,7 @@ static inline void rtl_sext(rtlreg_t* dest, const rtlreg_t* src1, int width) {
 }
 }
 
+// 模拟 x86 的压栈操作，将 src1 指向的 RTL 寄存器值压入栈中
 static inline void rtl_push(const rtlreg_t* src1) {
   // esp <- esp - 4
   // M[esp] <- src1
@@ -151,6 +156,7 @@ static inline void rtl_push(const rtlreg_t* src1) {
   rtl_sm(&cpu.esp, 4, src1);
 }
 
+// 模拟 x86 的弹栈操作，将栈顶值弹出 dest 并将 esp 加 4
 static inline void rtl_pop(rtlreg_t* dest) {
   // dest <- M[esp]
   // esp <- esp + 4
@@ -158,29 +164,35 @@ static inline void rtl_pop(rtlreg_t* dest) {
   rtl_addi(&cpu.esp, &cpu.esp, 4);
 }
 
+// rtl_eq0 对应判零操作，rtl_eq0 对应等于零操作，将 src1 中的值与 0 进行比较，将比较结果写入 dest
 static inline void rtl_eq0(rtlreg_t* dest, const rtlreg_t* src1) {
   // dest <- (src1 == 0 ? 1 : 0)
   rtl_sltui(dest, src1, 1);
 }
 
+// rtl_eqi 对应等于立即数操作，将 src1 中的值与立即数 imm 进行比较，将比较结果写入 dest
 static inline void rtl_eqi(rtlreg_t* dest, const rtlreg_t* src1, int imm) {
   // dest <- (src1 == imm ? 1 : 0)
   rtl_xori(dest, src1, imm);
   rtl_eq0(dest, dest);
 }
 
+// rtl_neq0 对应不等于零操作，将 src1 中的值与 0 进行比较，将比较结果写入 dest
 static inline void rtl_neq0(rtlreg_t* dest, const rtlreg_t* src1) {
   // dest <- (src1 != 0 ? 1 : 0)
   rtl_eq0(dest, src1);
   rtl_eq0(dest, dest);
 }
 
+// rtl_msb 对应取最高位操作，将 src1 中的值的最高位写入 dest
 static inline void rtl_msb(rtlreg_t* dest, const rtlreg_t* src1, int width) {
   // dest <- src1[width * 8 - 1]
   rtl_shri(dest, src1, width * 8 - 1);
   rtl_andi(dest, dest, 0x1);
 }
 
+// rtl_update_ZF 对应更新零标志位操作，将 result 中的值的零标志位写入 eflags.ZF
+// ZF 表示“当前操作数宽度内的结果是否为 0”。所以不能直接判断 32 位 result 是否为 0，而要先根据 width 做掩码。
 static inline void rtl_update_ZF(const rtlreg_t* result, int width) {
   // eflags.ZF <- is_zero(result[width * 8 - 1 .. 0])
   switch(width) {
@@ -191,11 +203,13 @@ static inline void rtl_update_ZF(const rtlreg_t* result, int width) {
 }
 }
 
+// 根据结果最高位更新符号标志 SF
 static inline void rtl_update_SF(const rtlreg_t* result, int width) {
   // eflags.SF <- is_sign(result[width * 8 - 1 .. 0])
   cpu.eflags.SF = (*result >> (width * 8 - 1)) & 0x1;
 }
 
+// 根据结果更新零标志位ZF和符号标志位SF
 static inline void rtl_update_ZFSF(const rtlreg_t* result, int width) {
   rtl_update_ZF(result, width);
   rtl_update_SF(result, width);

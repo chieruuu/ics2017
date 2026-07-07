@@ -13,6 +13,7 @@ _Area segments[] = {      // Kernel memory mappings
 
 #define NR_KSEG_MAP (sizeof(segments) / sizeof(segments[0]))
 
+// 初始化分页机制并开启分页
 void _pte_init(void* (*palloc)(), void (*pfree)(void*)) {
   palloc_f = palloc;
   pfree_f = pfree;
@@ -46,6 +47,7 @@ void _pte_init(void* (*palloc)(), void (*pfree)(void*)) {
   set_cr0(get_cr0() | CR0_PG);
 }
 
+// 为一个新进程创建独立地址空间
 void _protect(_Protect *p) {
   PDE *updir = (PDE*)(palloc_f());
   p->ptr = updir;
@@ -65,19 +67,38 @@ void _switch(_Protect *p) {
   set_cr3(p->ptr);
 }
 
+// 在指定地址空间 p 中建立一条虚拟地址到物理地址的映射
+// 参数:
+//   p: 目标地址空间的保护结构指针
+//   va: 虚拟地址
+//   pa: 物理地址
 void _map(_Protect *p, void *va, void *pa) {
+  // 获取页目录基址指针
   PDE *pdir = p->ptr;
+  
+  // x86两级页表结构中，虚拟地址高10位为页目录索引
+  // 右移22位(32-10)，取低10位(0x3ff=10位全1)
   uint32_t pd_index = ((uint32_t)va) >> 22 & 0x3ff;
+  
   PTE *pt = NULL;
+  
+  // 虚拟地址中间10位为页表项索引
+  // 右移12位(页面大小4KB=2^12)，取低10位
   uint32_t pt_index = ((uint32_t)va) >> 12 & 0x3ff;
 
+  // 检查页目录项是否存在(PTE_P为存在标志位)
   if (pdir[pd_index] & PTE_P) {
+    // 页表已存在，提取页表基址(低12位为属性位，需要屏蔽)
     pt = (PTE *)(pdir[pd_index] & ~0xfff);
   } else {
+    // 页表不存在，分配新的页表页面
     pt = (PTE *)palloc_f();
+    // 设置页目录项：页表基址(低12位置0) + 存在标志位
     pdir[pd_index] = ((uint32_t)pt & ~0xfff) | PTE_P;
   }
 
+  // 设置页表项：物理页基址(低12位置0) + 存在标志位
+  // 低12位可用于设置页面属性(如读写、用户/内核权限等)
   pt[pt_index] = ((uint32_t)pa & ~0xfff) | PTE_P;
 }
 

@@ -79,20 +79,26 @@ static inline void load_img() {
 #endif
 }
 
+// 初始化 NEMU 中 CPU 的初始执行状态
 static inline void restart() {
   /* Set the initial instruction pointer. */
+  // 程序初始执行地址
   cpu.eip = ENTRY_START;
 
-  // 初始化cs寄存器
+  // 初始代码段寄存器
   cpu.cs = 8;
+  // 初始 EFLAGS，0x2 是 i386 中保留位必须为 1 的状态
   cpu.eflags.val = 0x2;
 
 
   // 初始化控制寄存器
-  // CR0 初始值按讲义要求设置为 0x60000011
-  // 注意此时 PG 位仍然是 0，分页还没有开启
+  // 分页不能一开始就开启，因为页表还没有初始化。系统启动时先在保护模式下运行，等 AM 层创建好内核页目录和恒等映射后，再通过设置 CR3 和 CR0.PG 开启分页。
+  
+  // 开启保护模式 PE，但分页 PG 初始未开启
   cpu.cr0.val = 0x60000011;
+  // 页目录基地址初始为 0，后续由 AM 设置
   cpu.cr3.val = 0;
+
 
 #ifdef DIFF_TEST
   init_qemu_reg();

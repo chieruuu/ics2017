@@ -8,6 +8,7 @@ extern void dispinfo_read(void *buf, off_t offset, size_t len);
 extern void fb_write(const void *buf, off_t offset, size_t len);
 extern size_t events_read(void *buf, size_t len);
 
+// 用一个结构体描述文件系统中每个文件的信息，包括文件名、大小、在磁盘中的偏移量、当前读写指针
 typedef struct {
   char *name;
   size_t size;
@@ -18,6 +19,8 @@ typedef struct {
 enum {FD_STDIN, FD_STDOUT, FD_STDERR, FD_FB, FD_EVENTS, FD_DISPINFO, FD_NORMAL};
 
 /* This is the information about all files in disk. */
+// file_table 是文件目录总表，用来记录系统里所有能打开的东西（文件 + 设备）
+// 把 文件名 / 设备 统一翻译成一个编号 fd，让上层只用 fd 操作一切资源
 static Finfo file_table[] __attribute__((used)) = {
   {"stdin (note that this is not the actual stdin)", 0, 0},
   {"stdout (note that this is not the actual stdout)", 0, 0},
@@ -34,6 +37,7 @@ static Finfo file_table[] __attribute__((used)) = {
 extern int _screen_width;  // 或者直接使用 AM 暴露的屏幕宽高方法
 extern int _screen_height;
 
+// 初始化文件系统，并设置特殊文件的动态大小
 void init_fs() {
   // TODO: initialize the size of /dev/fb
   // 遍历 file_table，找到 /dev/fb 并初始化其大小
@@ -47,7 +51,10 @@ void init_fs() {
 }
 
 
-
+// 按文件名查找 file_table，找到后返回文件描述符 (fd)。
+// 如果没有找到，触发异常终止程序。
+// 如果没有找到，返回 -1。
+// 如果找到，将文件描述符的 open_offset 重置为 0。
 int fs_open(const char *pathname, int flags, int mode) {
   for (int i = 0; i < NR_FILES; i++) {
     // 遍历文件记录表，比对文件名
@@ -62,6 +69,8 @@ int fs_open(const char *pathname, int flags, int mode) {
   return -1; 
 }
 
+// 统一处理普通文件和可读设备文件
+// fs_read() 的思路是先识别特殊文件。/dev/events 是无限事件流，所以直接读设备；/proc/dispinfo 是有限字符串，所以要和普通文件一样做边界检查，读完后返回 0 表示 EOF。
 ssize_t fs_read(int fd, void *buf, size_t len) {
   // 1. 无限流文件：直接拦截，不受文件大小限制
   if (strcmp(file_table[fd].name, "/dev/events") == 0) {
@@ -93,6 +102,8 @@ ssize_t fs_read(int fd, void *buf, size_t len) {
   return real_read;
 }
 
+// 统一处理标准输出、显存设备文件和普通文件写入
+// fs_write() 把不同输出目标统一成一个接口。对用户程序来说都是 write(fd, buf, len)，但内核会根据 fd 对应的文件类型决定是输出到串口、写 ramdisk，还是画到屏幕。
 ssize_t fs_write(int fd, const void *buf, size_t len) {
   // 1. 无限流文件：标准输出
   if (fd == FD_STDOUT || fd == FD_STDERR) {
@@ -127,6 +138,7 @@ ssize_t fs_write(int fd, const void *buf, size_t len) {
   return real_write;
 }
 
+// fs_lseek 是在文件里移动当前位置，决定下一次读/写从哪里开始。
 off_t fs_lseek(int fd, off_t offset, int whence) {
   switch (whence) {
     case SEEK_SET:
@@ -144,11 +156,12 @@ off_t fs_lseek(int fd, off_t offset, int whence) {
   return file_table[fd].open_offset;
 }
 
+// 关闭文件
 int fs_close(int fd) {
   return 0; // fs_close()可以直接返回0 
 }
 
-
+// 返回文件描述符对应文件的大小，主要给 loader 使用
 size_t fs_filesz(int fd) {
   return file_table[fd].size; // 辅助函数返回文件描述符fd所描述的文件的大小
 }

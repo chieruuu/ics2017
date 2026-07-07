@@ -14,6 +14,8 @@ void free_page(void *p) {
   panic("not implement yet");
 }
 #define K4(va) (((uint32_t)(va)+0xfff) & ~0xfff)//使得虚拟地址以4K对齐，否则仙剑运行会出现错误
+
+// 处理用户程序通过 brk 系统调用扩展堆区的请求，为堆区新增虚拟地址范围分配物理页并建立映射。
 int mm_brk(uint32_t new_brk) {
   if(current->cur_brk == 0)
   {
@@ -27,7 +29,6 @@ int mm_brk(uint32_t new_brk) {
       while(brk<new_brk)
       {
         _map(&current->as,(void*)brk,new_page());//new_page获得的物理页地址一定是按4K对齐的，
-                                                //按照我的_map函数的实现方式，brk也一定要按4K对齐！
         brk += PGSIZE;
       }
       current->max_brk = new_brk;
